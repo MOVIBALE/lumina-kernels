@@ -54,11 +54,14 @@ def _run_readelf(args: list[str]) -> str:
     return completed.stdout
 
 
-def verify_linux_elf(path: Path) -> None:
+def verify_linux_elf(path: Path, *, check_manylinux_symbols: bool = True) -> None:
     dynamic = _run_readelf(["-d", str(path)])
     needed = re.findall(r"Shared library: \[([^\]]+)\]", dynamic)
     unexpected = [name for name in needed if name not in ALLOWED_NEEDED]
     assert not unexpected, f"{path.name} depends on non-standard libraries: {unexpected}"
+
+    if not check_manylinux_symbols:
+        return
 
     symbols = _run_readelf(["-Ws", str(path)])
     offenders: list[str] = []
@@ -106,7 +109,7 @@ def verify_wheel(path: Path) -> None:
             with tempfile.TemporaryDirectory(prefix="lumina-kernels-elf-") as directory:
                 extracted = Path(directory) / Path(extensions[0]).name
                 extracted.write_bytes(archive.read(extensions[0]))
-                verify_linux_elf(extracted)
+                verify_linux_elf(extracted, check_manylinux_symbols="manylinux" in path.name)
 
 
 def _assert_closed_mesh(vertices: np.ndarray, faces: np.ndarray) -> None:
