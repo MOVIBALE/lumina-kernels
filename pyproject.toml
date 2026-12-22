@@ -1,0 +1,69 @@
+[build-system]
+requires = ["scikit-build-core==1.0.3", "nanobind==3.1.0", "cmake==4.3.4", "ninja==1.13.2"]
+build-backend = "scikit_build_core.build"
+
+[project]
+name = "lumina-kernels"
+version = "0.1.0"
+description = "Indexed layered surfaces and exact CIEDE2000 material search"
+readme = "README.md"
+requires-python = ">=3.12,<3.15"
+license = "AGPL-3.0-only"
+license-files = ["LICENSE", "LICENSE.nanobind", "LICENSE.robin-map"]
+authors = [{ name = "MOVIBALE" }]
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Programming Language :: C++",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Programming Language :: Python :: 3.14",
+]
+dependencies = ["numpy>=2,<3"]
+
+[project.optional-dependencies]
+test = ["pytest>=8,<10"]
+
+[project.urls]
+Homepage = "https://github.com/MOVIBALE/lumina-kernels"
+Repository = "https://github.com/MOVIBALE/lumina-kernels"
+Documentation = "https://github.com/MOVIBALE/lumina-kernels#readme"
+Issues = "https://github.com/MOVIBALE/lumina-kernels/issues"
+
+[tool.scikit-build]
+cmake.version = "==4.3.4"
+cmake.build-type = "Release"
+wheel.packages = ["python/lumina_kernels"]
+sdist.include = [
+  "CMakeLists.txt",
+  "src/**",
+  "python/**",
+  "tests/**",
+  "tools/**",
+  "LICENSE*",
+  "README.md",
+  "pyproject.toml",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.cibuildwheel]
+build = ["cp312-*", "cp313-*", "cp314-*"]
+skip = ["*musllinux*", "*-win32", "*-manylinux_i686"]
+test-extras = ["test"]
+test-command = "python {package}/tools/verify_wheel.py --installed && pytest {package}/tests -q"
+
+[tool.cibuildwheel.linux]
+manylinux-x86_64-image = "manylinux_2_28"
+repair-wheel-command = "auditwheel repair -w {dest_dir} {wheel}"
+
+[tool.cibuildwheel.macos]
+environment = { MACOSX_DEPLOYMENT_TARGET = "12.0" }
+repair-wheel-command = "delocate-wheel --require-archs {delocate_archs} -w {dest_dir} -v {wheel}"
+
+[tool.cibuildwheel.windows]
+repair-wheel-command = "delvewheel repair -w {dest_dir} {wheel}"
+
+[[tool.cibuildwheel.overrides]]
+select = "cp314-macosx_*"
+environment = { MACOSX_DEPLOYMENT_TARGET = "14.0" }
