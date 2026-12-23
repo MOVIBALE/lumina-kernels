@@ -392,4 +392,6 @@ NB_MODULE(_kernels, m) {
     m.def("mesh_components", &mesh_components, "mask"_a.noconvert(), "origins"_a.noconvert(),
           "height"_a, "normalize"_a);
     bind_material(m);
+    bind_pixel_geometry(m);
+    bind_plate_preview(m);
 }

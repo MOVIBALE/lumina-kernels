@@ -5,6 +5,7 @@
 #include <memory>
 #include <nanobind/nanobind.h>
 #include <nanobind/ndarray.h>
+#include <nanobind/stl/array.h>
 #include <stdexcept>
 #include <vector>
 
@@ -26,3 +27,5 @@ auto output(std::vector<Row> &&rows, std::initializer_list<size_t> shape) {
 }
 
 void bind_material(nb::module_ &m);
+void bind_pixel_geometry(nb::module_ &m);
+void bind_plate_preview(nb::module_ &m);
