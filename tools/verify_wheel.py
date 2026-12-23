@@ -88,7 +88,7 @@ def verify_wheel(path: Path) -> None:
         metadata_name = next(name for name in names if name.endswith(".dist-info/METADATA"))
         metadata = Parser().parsestr(archive.read(metadata_name).decode("utf-8"))
         assert metadata["Name"] == "lumina-kernels"
-        assert metadata["Version"] == "0.1.0"
+        assert metadata["Version"] == "0.1.1"
         assert metadata["License-Expression"] == "AGPL-3.0-only"
         assert metadata["Requires-Python"] == "<3.15,>=3.12" or metadata[
             "Requires-Python"
@@ -178,6 +178,31 @@ def verify_installed_extension() -> None:
     assert values[0, 1] == 0.0
     np.testing.assert_allclose(values[0, 0], 2.0425, rtol=0, atol=5e-5)
     np.testing.assert_allclose(fixed[0], values[0, 0], rtol=0, atol=1e-12)
+
+    mask = np.array([[True, False], [False, True]], dtype=bool)
+    xy, ring_offsets, polygon_offsets = lumina_kernels.trace_mask(mask)
+    assert xy.dtype == np.float64 and xy.shape[1] == 2
+    assert ring_offsets.dtype == np.int64 and polygon_offsets.dtype == np.int64
+    assert polygon_offsets[0] == 0 and polygon_offsets[-1] == len(ring_offsets) - 1
+    world = xy.copy()
+    world[:, 1] = 2.0 - world[:, 1]
+    burned = lumina_kernels.rasterize_touched(
+        world, ring_offsets, polygon_offsets, 2, 2, 0.0, 2.0, 1.0
+    )
+    assert burned.dtype == np.bool_ and burned.shape == (2, 2)
+    np.testing.assert_array_equal(burned, mask)
+
+    vertices = np.array([[0.0, 0.0, 1.0], [1.0, 0.0, 1.0], [0.0, 1.0, 1.0]], dtype=np.float64)
+    faces = np.array([[0, 1, 2]], dtype=np.int64)
+    depth = np.full(16, -np.inf)
+    top = np.zeros((16, 4), dtype=np.uint8)
+    pick = np.zeros((16, 4), dtype=np.uint8)
+    lumina_kernels.project_plate(
+        vertices, faces, (9, 8, 7), 1, None, (0.5, 0.5), 2.0, depth, top, pick
+    )
+    assert np.isfinite(depth).any()
+    assert top[:, 3].max() == 255
+    assert pick[:, 3].max() == 255
 
 
 def main() -> None:
