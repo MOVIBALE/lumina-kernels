@@ -143,6 +143,22 @@ def test_project_plate_empty_is_noop_and_rejects_bad_ids_and_indices() -> None:
         project_plate(vertices, np.array([[0, 1, 2]], dtype=np.int64), (1, 2, 3), -1, None, (0, 0), 1, depth, top, pick)
 
 
+def test_project_plate_rejects_far_offscreen_and_clips_huge_span() -> None:
+    depth, top, pick = _buffers(16)
+    far = np.array([[1.0e15, 1.0e15, 1.0], [1.0e15 + 1.0, 1.0e15, 1.0], [1.0e15, 1.0e15 + 1.0, 1.0]])
+    project_plate(far, np.array([[0, 1, 2]], dtype=np.int64), (1, 2, 3), 1, None, (0.0, 0.0), 1.0, depth, top, pick)
+    assert not np.isfinite(depth).any()
+    assert top[:, 3].max() == 0
+    huge = np.array([[-1.0e15, -1.0e15, 1.0], [1.0e15, -1.0e15, 1.0], [0.0, 1.0e15, 2.0]])
+    project_plate(huge, np.array([[0, 1, 2]], dtype=np.int64), (4, 5, 6), 2, None, (0.0, 0.0), 1.0, depth, top, pick)
+    exp_depth, exp_top, exp_pick = _reference(
+        huge, np.array([[0, 1, 2]]), (4, 5, 6), 2, None, (0.0, 0.0), 1.0, 16
+    )
+    np.testing.assert_array_equal(top, exp_top)
+    np.testing.assert_array_equal(pick, exp_pick)
+    np.testing.assert_array_equal(depth, exp_depth)
+
+
 def test_project_plate_is_thread_safe_on_independent_buffers() -> None:
     vertices = np.array([[-0.3, -0.3, 0.0], [0.3, -0.3, 0.2], [0.0, 0.3, 0.1]], dtype=np.float32)
     faces = np.array([[0, 1, 2]], dtype=np.uint32)

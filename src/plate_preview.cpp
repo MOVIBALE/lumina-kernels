@@ -83,21 +83,23 @@ void project_plate_impl(Input<Coord, 2> vertices, Input<Index, 2> faces,
         const double maxx = std::max({a[0], b[0], c[0]});
         const double miny = std::min({a[1], b[1], c[1]});
         const double maxy = std::max({a[1], b[1], c[1]});
-        int x0 = static_cast<int>(std::ceil(minx - 0.5));
-        int x1 = static_cast<int>(std::floor(maxx - 0.5));
-        int y0 = static_cast<int>(std::ceil(miny - 0.5));
-        int y1 = static_cast<int>(std::floor(maxy - 0.5));
-        x0 = std::max(x0, 0);
-        y0 = std::max(y0, 0);
-        x1 = std::min(x1, isize - 1);
-        y1 = std::min(y1, isize - 1);
+        const double last = static_cast<double>(isize - 1);
+        if (maxx < 0.5 || minx > last + 0.5 || maxy < 0.5 || miny > last + 0.5) continue;
+        const int x0 = static_cast<int>(std::clamp(std::ceil(minx - 0.5), 0.0, last));
+        const int x1 = static_cast<int>(std::clamp(std::floor(maxx - 0.5), 0.0, last));
+        const int y0 = static_cast<int>(std::clamp(std::ceil(miny - 0.5), 0.0, last));
+        const int y1 = static_cast<int>(std::clamp(std::floor(maxy - 0.5), 0.0, last));
         if (x1 < x0 || y1 < y0) continue;
+        const double b1_c1 = b[1] - c[1];
+        const double c0_b0 = c[0] - b[0];
+        const double c1_a1 = c[1] - a[1];
+        const double a0_c0 = a[0] - c[0];
         for (int y = y0; y <= y1; ++y) {
+            const double py = y + 0.5 - c[1];
             for (int x = x0; x <= x1; ++x) {
                 const double px = x + 0.5 - c[0];
-                const double py = y + 0.5 - c[1];
-                const double wa = ((b[1] - c[1]) * px + (c[0] - b[0]) * py) / denom;
-                const double wb = ((c[1] - a[1]) * px + (a[0] - c[0]) * py) / denom;
+                const double wa = (b1_c1 * px + c0_b0 * py) / denom;
+                const double wb = (c1_a1 * px + a0_c0 * py) / denom;
                 if (wa >= -1e-9 && wb >= -1e-9 && wa + wb <= 1.0 + 1e-9) {
                     const double z = wa * a[2] + wb * b[2] + (1.0 - wa - wb) * c[2];
                     const size_t idx = static_cast<size_t>(y) * size + static_cast<size_t>(x);

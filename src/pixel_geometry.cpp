@@ -64,8 +64,8 @@ void simplify_ring(std::vector<std::array<int, 2>> &ring) {
         const auto &prev = ring[(i + n - 1) % n];
         const auto &cur = ring[i];
         const auto &next = ring[(i + 1) % n];
-        const int v1x = cur[0] - prev[0], v1y = cur[1] - prev[1];
-        const int v2x = next[0] - cur[0], v2y = next[1] - cur[1];
+        const int64_t v1x = cur[0] - prev[0], v1y = cur[1] - prev[1];
+        const int64_t v2x = next[0] - cur[0], v2y = next[1] - cur[1];
         if (v1x * v2y == v1y * v2x && v1x * v2x + v1y * v2y > 0) continue;
         kept.push_back(cur);
     }
@@ -187,8 +187,9 @@ nb::tuple trace_mask(Input<bool, 2> mask, bool flip_y) {
                         int dir = start_dirs.front();
                         start_dirs.erase(start_dirs.begin());
                         int x = sx + kDx[dir], y = sy + kDy[dir];
-                        int guard = 0;
-                        const int limit = (h + 1) * (w + 1) * 4 + 8;
+                        size_t guard = 0;
+                        const size_t limit =
+                            (static_cast<size_t>(h) + 1) * (static_cast<size_t>(w) + 1) * 4 + 8;
                         while (x != sx || y != sy) {
                             ring.push_back({x, y});
                             auto it = unused.find(pack_vertex(x, y));
@@ -213,11 +214,8 @@ nb::tuple trace_mask(Input<bool, 2> mask, bool flip_y) {
                         simplify_ring(ring);
                         std::vector<std::array<double, 2>> out;
                         out.reserve(ring.size());
-                        for (auto p : ring) {
-                            double yy = flip_y ? static_cast<double>(h - p[1])
-                                               : static_cast<double>(p[1]);
-                            out.push_back({static_cast<double>(p[0]), yy});
-                        }
+                        for (auto p : ring)
+                            out.push_back({static_cast<double>(p[0]), static_cast<double>(p[1])});
                         rings.push_back(std::move(out));
                     }
                 }
@@ -227,6 +225,9 @@ nb::tuple trace_mask(Input<bool, 2> mask, bool flip_y) {
                     return ahole < bhole;
                 });
                 for (auto &ring : rings) {
+                    if (flip_y) {
+                        for (auto &p : ring) p[1] = static_cast<double>(h) - p[1];
+                    }
                     xy.insert(xy.end(), ring.begin(), ring.end());
                     ring_offsets.push_back(static_cast<int64_t>(xy.size()));
                 }
@@ -358,7 +359,7 @@ void line_all_touched(std::vector<uint8_t> &mask, int h, int w, const double *xs
                 dfY = 0.0;
             }
             if (dfYEnd >= h) {
-                dfXEnd += (dfYEnd - h) / dfSlope;
+                dfXEnd -= (dfYEnd - h) / dfSlope;
                 if (dfXEnd > w) dfXEnd = w;
             }
         } else {

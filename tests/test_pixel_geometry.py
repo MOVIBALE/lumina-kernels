@@ -162,6 +162,34 @@ def test_trace_mask_matches_golden_pixel_corners(rows, expected) -> None:
     np.testing.assert_array_equal(replay, mask)
 
 
+def _ring_signed_area(ring: np.ndarray) -> float:
+    pts = ring[:-1] if len(ring) and np.array_equal(ring[0], ring[-1]) else ring
+    acc = 0.0
+    for i, (x1, y1) in enumerate(pts):
+        x2, y2 = pts[(i + 1) % len(pts)]
+        acc += x1 * y2 - x2 * y1
+    return acc / 2.0
+
+
+def test_trace_mask_hole_keeps_outer_ring_first_for_both_flip_y() -> None:
+    mask = _mask_from_rows(["111", "101", "111"])
+    for flip_y in (False, True):
+        polygons = _rings(*trace_mask(mask, flip_y))
+        assert len(polygons) == 1
+        rings = polygons[0]
+        assert len(rings) == 2
+        areas = [_ring_signed_area(ring) for ring in rings]
+        assert abs(areas[0]) > abs(areas[1])
+        assert abs(areas[0]) == 9.0
+        assert abs(areas[1]) == 1.0
+        if flip_y:
+            assert areas[0] > 0
+            assert areas[1] < 0
+        else:
+            assert areas[0] < 0
+            assert areas[1] > 0
+
+
 def test_trace_mask_flip_y_uses_height_minus_y() -> None:
     mask = _mask_from_rows(["10", "01"])
     xy, ring_offsets, polygon_offsets = trace_mask(mask, True)
@@ -291,6 +319,20 @@ def test_trace_mask_checkerboard_roundtrip() -> None:
     )
     np.testing.assert_array_equal(replay, mask)
     assert int(polygon_offsets[-1]) == int(mask.sum())
+
+
+def test_rasterize_touched_diagonal_exits_bottom_and_far_offscreen() -> None:
+    xy, ring_offsets, polygon_offsets = _pack_polygons(
+        [[[(0.0, 5.0), (5.0, -2.0), (5.0, 5.0), (0.0, 5.0)]]]
+    )
+    got = rasterize_touched(xy, ring_offsets, polygon_offsets, 5, 5, 0.0, 5.0, 1.0)
+    assert got.shape == (5, 5)
+    assert got.any()
+    xy, ring_offsets, polygon_offsets = _pack_polygons(
+        [[[(-1.0e6, 2.0), (2.0, 1.0e6), (2.0, 2.0), (-1.0e6, 2.0)]]]
+    )
+    got = rasterize_touched(xy, ring_offsets, polygon_offsets, 5, 5, 0.0, 5.0, 1.0)
+    assert got.shape == (5, 5)
 
 
 def test_rasterize_touched_hole_does_not_clear_other_polygon() -> None:
